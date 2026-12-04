@@ -4,6 +4,9 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: umami-db-bootstrap
+  annotations:
+    # a Job's pod template is immutable; let Flux recreate it on image bumps
+    kustomize.toolkit.fluxcd.io/force: enabled
   labels:
     app.kubernetes.io/name: umami-db-bootstrap
 spec:
