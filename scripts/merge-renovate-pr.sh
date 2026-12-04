@@ -116,7 +116,11 @@ while :; do
   for k in $KS; do
     ns=${k%%/*}; n=${k##*/}
     rev=$(kubectl get ks "$n" -n "$ns" -o jsonpath='{.status.lastAppliedRevision}' 2>/dev/null)
-    [[ "$rev" == *"$SHA"* ]] || stale="$stale $k($rev)"
+    # a later commit on main (e.g. a Renovate automerge landing mid-rollout) also
+    # carries this PR, so accept any applied revision that descends from $SHA
+    [[ "$rev" == *"$SHA"* ]] && continue
+    git fetch -q origin main 2>/dev/null
+    git merge-base --is-ancestor "$SHA" "${rev##*:}" 2>/dev/null || stale="$stale $k($rev)"
   done
   if [ -z "$bad_ks$bad_hr$bad_pods$notready$terminating$stale" ]; then
     okcount=$((okcount+1))
