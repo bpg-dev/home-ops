@@ -103,6 +103,11 @@ spec:
                   httpGet:
                     path: /api/
                     port: *port
+                    # 3.5 derives ALLOWED_HOSTS from PAPERLESS_URL (+ localhost); the
+                    # kubelet's default pod-IP Host header gets 400 DisallowedHost.
+                    httpHeaders:
+                      - name: Host
+                        value: localhost
             resources:
               requests:
                 cpu: 100m
