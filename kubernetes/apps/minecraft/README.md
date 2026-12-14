@@ -73,7 +73,6 @@ The cluster advertises `LoadBalancer` IPs on the LAN using Cilium L2:
 ### Reserved IPs used by Minecraft
 
 - **`minecraft-router`** (game entrypoint): `192.168.1.40`
-- **`survival` RCON** (optional, LAN-only): `192.168.1.41`
 
 Notes:
 
@@ -115,7 +114,7 @@ silently ignores the newer unprefixed key and the record comes up proxied, which
 - Exposes:
   - Game service (routed through `minecraft-router`)
   - BlueMap on port `8100` via an internal `HTTPRoute`
-  - RCON via `LoadBalancer` (LAN only) using `192.168.1.41`
+  - RCON in-cluster only (`ClusterIP`): `kubectl exec -n minecraft deploy/survival-minecraft -- rcon-cli <command>`
 
 ### `modded/`
 

@@ -1,0 +1,16 @@
+{
+  "patches": [
+    {
+      "file": "/data/plugins/DeadChest/config.yml",
+      "ops": [{ "$set": { "path": "$.updates['auto-check']", "value": false } }]
+    },
+    {
+      "file": "/data/plugins/SpawnerSilk/config.yml",
+      "ops": [{ "$set": { "path": "$.updates['auto-download']", "value": false } }]
+    },
+    {
+      "file": "/data/plugins/Updater/config.yml",
+      "ops": [{ "$set": { "path": "$.disable", "value": true } }]
+    }
+  ]
+}

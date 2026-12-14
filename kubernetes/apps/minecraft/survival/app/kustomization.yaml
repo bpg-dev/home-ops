@@ -11,6 +11,9 @@ resources:
   - ./servicemonitor.yaml
 
 configMapGenerator:
+  - name: survival-config-patches
+    files:
+      - disable-plugin-updaters.json=./config/disable-plugin-updaters.json
   - name: survival-prometheus-exporter-config
     files:
       - config.yml=./config/prometheus-exporter-config.yml

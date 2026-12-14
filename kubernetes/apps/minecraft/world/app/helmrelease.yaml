@@ -80,7 +80,7 @@ spec:
               ENABLE_ROLLING_LOGS: false
               ALLOW_FLIGHT: true
               INIT_MEMORY: 1G
-              MAX_MEMORY: &max-memory 8G
+              MAX_MEMORY: 4G
               MODRINTH_DOWNLOAD_DEPENDENCIES: required
               MODRINTH_PROJECTS: |
                 bluemap
@@ -131,10 +131,13 @@ spec:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
               capabilities: { drop: ["ALL"] }
+            # 30-day peak working set was 2.7 GiB; the limit leaves room for off-heap
             resources:
               requests:
                 cpu: 500m
-                memory: *max-memory
+                memory: 4Gi
+              limits:
+                memory: 6Gi
         pod:
           securityContext:
             runAsUser: 568
