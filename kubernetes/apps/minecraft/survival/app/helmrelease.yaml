@@ -71,7 +71,9 @@ spec:
       ALLOW_FLIGHT: true
       INIT_MEMORY: 1G
       MAX_MEMORY: 4G
-      PATCH_DEFINITIONS: /patches
+      # a patch set (top-level "patches") must be passed as a file; a directory may
+      # only hold single patch definitions
+      PATCH_DEFINITIONS: /patches/disable-plugin-updaters.json
       SEED: "8485994731059868771"
       ENABLE_HEALTHCHECK: "true"
     minecraftServer:
