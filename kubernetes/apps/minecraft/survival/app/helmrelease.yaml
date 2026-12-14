@@ -79,13 +79,15 @@ spec:
       overrideServerProperties: true
       enableCommandBlock: true
       spigetResources:
-        - 83557 # https://www.spigotmc.org/resources/bluemap.83557/
         - 81534 # https://www.spigotmc.org/resources/chunky.81534/
         - 83767 # https://www.spigotmc.org/resources/huskhomes-1-16-1-20-set-homes-warps-spawn-tp-and-tpa-public-homes-works-cross-server.83767/
         - 64346 # https://www.spigotmc.org/resources/thizzyz-tree-feller.64346/
         - 57242 # https://www.spigotmc.org/resources/spark.57242/
         - 128196 # https://www.spigotmc.org/resources/servermotd.128196/
       pluginUrls:
+        # BlueMap via GitHub: Spiget resource 83557 redirects to spigotmc.org, which
+        # answers with a Cloudflare challenge (403) and crash-loops the init
+        - https://github.com/BlueMap-Minecraft/BlueMap/releases/download/v5.29/bluemap-5.29-spigot.jar
         - https://mediafilez.forgecdn.net/files/5502/330/dead-chest-4.21.1.jar
         - https://github.com/sladkoff/minecraft-prometheus-exporter/releases/download/v3.1.2/minecraft-prometheus-exporter-3.1.2.jar
         - https://mediafilez.forgecdn.net/files/4301/100/YetAnotherHarvest-1.1.jar
