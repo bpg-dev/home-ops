@@ -63,7 +63,7 @@ spec:
       ENABLE_HEALTHCHECK: "true"
     minecraftServer:
       eula: true
-      version: 1.21.11
+      version: "26.3"
       onlineMode: true
       type: PAPER
       generateStructures: true
@@ -78,20 +78,24 @@ spec:
       jvmXXOpts: "-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:+AlwaysPreTouch -XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20 -XX:G1HeapWastePercent=5 -XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1MixedGCLiveThresholdPercent=90 -XX:G1RSetUpdatingPauseTimePercent=5 -XX:SurvivorRatio=32 -XX:+PerfDisableSharedMem -XX:MaxTenuringThreshold=1"
       overrideServerProperties: true
       enableCommandBlock: true
+      # Delete the jars directly in /data/plugins on every start and fetch the lists
+      # below again: plugin self-updaters (DeadChest, Updater) left duplicate jars
+      # behind. spark is built into Paper.
+      removeOldMods: true
       spigetResources:
         - 81534 # https://www.spigotmc.org/resources/chunky.81534/
-        - 83767 # https://www.spigotmc.org/resources/huskhomes-1-16-1-20-set-homes-warps-spawn-tp-and-tpa-public-homes-works-cross-server.83767/
         - 64346 # https://www.spigotmc.org/resources/thizzyz-tree-feller.64346/
-        - 57242 # https://www.spigotmc.org/resources/spark.57242/
         - 128196 # https://www.spigotmc.org/resources/servermotd.128196/
       pluginUrls:
         # BlueMap via GitHub: Spiget resource 83557 redirects to spigotmc.org, which
         # answers with a Cloudflare challenge (403) and crash-loops the init
-        - https://github.com/BlueMap-Minecraft/BlueMap/releases/download/v5.29/bluemap-5.29-spigot.jar
-        - https://mediafilez.forgecdn.net/files/5502/330/dead-chest-4.21.1.jar
+        - https://github.com/BlueMap-Minecraft/BlueMap/releases/download/v5.31/bluemap-5.31-paper.jar
+        # https://modrinth.com/plugin/huskhomes (Spiget 83767 stopped updating)
+        - https://cdn.modrinth.com/data/J6U9o3JG/versions/RLBXWcoP/HuskHomes-Paper-4.11.2.jar
+        - https://cdn.modrinth.com/data/pKqnV03Y/versions/eVPI31MA/dead-chest-4.31.1.jar
         - https://github.com/sladkoff/minecraft-prometheus-exporter/releases/download/v3.1.2/minecraft-prometheus-exporter-3.1.2.jar
         - https://mediafilez.forgecdn.net/files/4301/100/YetAnotherHarvest-1.1.jar
-        - https://mediafilez.forgecdn.net/files/5382/326/spawner-silk-5.7.0.jar
+        - https://cdn.modrinth.com/data/nSgxtglk/versions/V0CaaDnK/spawner-silk-5.9.3.jar
         # https://dev.bukkit.org/projects/customcrafting-advanced-custom-recipes
         # https://dev.bukkit.org/projects/dead-chest
         # https://dev.bukkit.org/projects/spawnersilk
