@@ -48,7 +48,7 @@ spec:
               EULA: "true"
               TZ: America/Toronto
               TYPE: "FABRIC"
-              VERSION: "26.2"
+              VERSION: "26.3"
               ONLINE_MODE: false
               SERVER_NAME: *app
               DIFFICULTY: easy
