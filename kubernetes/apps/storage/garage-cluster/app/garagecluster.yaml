@@ -1,10 +1,10 @@
 ---
-apiVersion: garage.rajsingh.info/v1beta1
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/garage.rajsingh.info/garagecluster_v1beta2.json
+apiVersion: garage.rajsingh.info/v1beta2
 kind: GarageCluster
 metadata:
   name: garage
 spec:
-  replicas: 3
   zone: home
 
   image: dxflrs/garage:v2.6.0
@@ -17,12 +17,42 @@ spec:
     engine: lmdb
 
   storage:
+    replicas: 3
     data:
       size: 100Gi
       storageClassName: openebs-hostpath
     metadata:
       size: 10Gi
       storageClassName: openebs-hostpath
+
+    resources:
+      requests:
+        cpu: 1000m
+        memory: 512Mi
+      limits:
+        memory: 2Gi
+
+    affinity:
+      podAntiAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: garage
+            topologyKey: kubernetes.io/hostname
+
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+      fsGroup: 1000
+      fsGroupChangePolicy: OnRootMismatch
+
+    containerSecurityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop:
+          - ALL
 
   network:
     rpcBindPort: 3901
@@ -46,32 +76,3 @@ spec:
 
   security:
     allowInsecureSecretPermissions: true
-
-  resources:
-    requests:
-      cpu: 1000m
-      memory: 512Mi
-    limits:
-      memory: 2Gi
-
-  affinity:
-    podAntiAffinity:
-      requiredDuringSchedulingIgnoredDuringExecution:
-        - labelSelector:
-            matchLabels:
-              app.kubernetes.io/name: garage
-          topologyKey: kubernetes.io/hostname
-
-  securityContext:
-    runAsNonRoot: true
-    runAsUser: 1000
-    runAsGroup: 1000
-    fsGroup: 1000
-    fsGroupChangePolicy: OnRootMismatch
-
-  containerSecurityContext:
-    allowPrivilegeEscalation: false
-    readOnlyRootFilesystem: true
-    capabilities:
-      drop:
-        - ALL
