@@ -55,7 +55,7 @@ spec:
               name: survival-config-patches
     image:
       repository: ghcr.io/itzg/minecraft-server
-      tag: 2026.12.0-java25
+      tag: 2026.12.1-java25
     # 30-day peak working set was 2.6 GiB with a 12G heap; the limit leaves room
     # for off-heap (metaspace, code cache, BlueMap render buffers)
     resources:
