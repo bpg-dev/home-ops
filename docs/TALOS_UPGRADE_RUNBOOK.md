@@ -1,6 +1,26 @@
 # Talos and Kubernetes upgrade runbook
 
-Last run: 2026-11-13, Talos v1.14.5 -> v1.14.6 (PR #675, kernel 6.18.58 ->
+Last run: 2026-12-26, Talos v1.14.6 -> v1.14.9 (commit c4595baf, kernel 6.18.63 ->
+6.18.70, etcd 3.7.3 -> 3.7.5, Kubernetes unchanged at v1.37.2). 87 s / 232 s /
+159 s for prod-1/2/3, all pods back within a minute of each uncordon. CNPG
+primary moved postgres-1 -> postgres-2 before prod-3 (22 s) and back to
+postgres-1 afterwards so it stays on pve3. `storage/garage-cluster` and its
+dependent `loki` went False during the prod-3 drain again (garage-operator
+webhook), cleared by `flux reconcile ks garage-cluster -n storage`.
+This was a manual bump, not a Renovate merge: the open Talos PR (#717) pointed
+at v1.15.0, released three days earlier (kernel 7.3, containerd config v4, etcd
+lifecycle rework), and the Talos docs ask for the latest patch of the current
+minor before a minor upgrade. #717 and the Kubernetes v1.38.0 PR (#718, ten
+days old, not in any Cilium release's tested matrix) were left open until both
+have a patch release. Pre-flight notes for that upgrade: the live machine config
+has no `ExtensionServiceConfig`, kernel args or top-level containerd sections,
+the kube-apiserver feature gates (`ImageVolume`, `MutatingAdmissionPolicy`,
+`ResourceHealthStatus`) are not removed in 1.38, and the only deprecated API in
+use is `admissionregistration.k8s.io/v1beta1` MutatingAdmissionPolicy (removed
+in 1.40). With talosctl 1.15 on the workstation, `talosctl upgrade` without
+`--image` defaults to `--talos-version` = the talosctl version; the task is safe
+because talhelper always passes an explicit `--image`.
+Before that 2026-11-13, Talos v1.14.5 -> v1.14.6 (PR #675, kernel 6.18.58 ->
 6.18.63, Kubernetes unchanged at v1.37.2). 85 s / 230 s / 165 s for prod-1/2/3;
 CNPG primary moved postgres-2 -> postgres-3 before prod-2 (20 s), then to
 postgres-1 on prod-3 afterwards: nothing moves it back, and prod-1 sits on
