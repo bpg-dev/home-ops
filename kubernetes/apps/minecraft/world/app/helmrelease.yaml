@@ -48,7 +48,7 @@ spec:
               EULA: "true"
               TZ: America/Toronto
               TYPE: "FABRIC"
-              VERSION: "26.3"
+              VERSION: "26.4.1"
               ONLINE_MODE: false
               SERVER_NAME: *app
               MODE: survival
@@ -82,12 +82,17 @@ spec:
               INIT_MEMORY: 1G
               MAX_MEMORY: 4G
               MODRINTH_DOWNLOAD_DEPENDENCIES: required
+              # cristel-lib and skinrestorer have no build tagged for 26.4.1
+              # yet, so their 26.4 builds are pinned by Modrinth version ID (an
+              # ID skips the game version check; both jars accept newer
+              # versions and load on 26.4.1). Drop the ":<id>" suffixes once
+              # 26.4.1 builds are published.
               MODRINTH_PROJECTS: |
                 bluemap
                 fabric-api
                 fabric-language-kotlin
                 cloth-config
-                cristel-lib
+                cristel-lib:rWxmPrGC
                 forge-config-api-port
                 balm
                 jamlib
@@ -97,7 +102,7 @@ spec:
                 jade
                 journeymap
                 rightclickharvest
-                skinrestorer
+                skinrestorer:EqgLiOFw
                 trashslot
                 veinminer
                 visual-workbench
