@@ -1,0 +1,171 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app vanilla-br
+spec:
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: vanilla-br
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      strategy: rollback
+      retries: 3
+  values:
+    controllers:
+      minecraft:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          vanilla-br:
+            image:
+              repository: ghcr.io/itzg/minecraft-bedrock-server
+              tag: 2026.12.3
+            env:
+              EULA: "TRUE"
+              TZ: America/Toronto
+              # The Bedrock server binary is not in the image; it is downloaded
+              # from Mojang at startup. LATEST upgrades it on every pod restart.
+              # Bedrock clients update themselves and refuse an older server,
+              # so a pinned version would lock players out after each update.
+              VERSION: LATEST
+              SERVER_NAME: *app
+              GAMEMODE: survival
+              DIFFICULTY: easy
+              # Xbox sign-in required, no allowlist. LAN-only server (see the
+              # Service below), so anyone on the LAN with an account can join.
+              ONLINE_MODE: "true"
+              ALLOW_LIST: "false"
+              MAX_PLAYERS: 10
+              # LAN discovery is a UDP 7551 broadcast, which does not reach a
+              # pod. Players add the server by address instead.
+              ENABLE_LAN_VISIBILITY: "false"
+              # NetherNet transport (Bedrock 1.26.50+): TCP signaling on
+              # SERVER_PORT, then one UDP port per player. The server tells the
+              # client which IP:port to use, so SERVER_PUBLIC_IP must be the
+              # LoadBalancer IP of the Service below and the range must match
+              # its UDP ports (at least MAX_PLAYERS of them).
+              SERVER_PORT: &signal-port 19132
+              SERVER_PUBLIC_IP: &lb-ip "192.168.1.41"
+              SERVER_UDP_PORTS: "19140-19155"
+            probes:
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: *signal-port
+                  initialDelaySeconds: 15
+                  periodSeconds: 10
+                  failureThreshold: 60
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: *signal-port
+                  periodSeconds: 30
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: *signal-port
+                  periodSeconds: 10
+                  failureThreshold: 3
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: {drop: ["ALL"]}
+            # Idle working set in a local test was about 620 MiB
+            resources:
+              requests:
+                cpu: 100m
+                memory: 1Gi
+              limits:
+                memory: 2Gi
+        pod:
+          securityContext:
+            runAsUser: 568
+            runAsGroup: 568
+            runAsNonRoot: true
+            fsGroup: 568
+            fsGroupChangePolicy: OnRootMismatch
+    service:
+      vanilla-br:
+        controller: minecraft
+        # Bedrock cannot go through mc-router (Java only), so it has its own
+        # LAN IP. LAN-only: there is no public DNS record and no port forward.
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: *lb-ip
+          # Read by k8s-gateway only (external-dns does not watch Services):
+          # LAN clients resolve vanilla-br.${SECRET_DOMAIN} to the IP above.
+          external-dns.alpha.kubernetes.io/hostname: >-
+            vanilla-br.${SECRET_DOMAIN}
+        ports:
+          signaling:
+            port: *signal-port
+            protocol: TCP
+          udp-19140:
+            port: 19140
+            protocol: UDP
+          udp-19141:
+            port: 19141
+            protocol: UDP
+          udp-19142:
+            port: 19142
+            protocol: UDP
+          udp-19143:
+            port: 19143
+            protocol: UDP
+          udp-19144:
+            port: 19144
+            protocol: UDP
+          udp-19145:
+            port: 19145
+            protocol: UDP
+          udp-19146:
+            port: 19146
+            protocol: UDP
+          udp-19147:
+            port: 19147
+            protocol: UDP
+          udp-19148:
+            port: 19148
+            protocol: UDP
+          udp-19149:
+            port: 19149
+            protocol: UDP
+          udp-19150:
+            port: 19150
+            protocol: UDP
+          udp-19151:
+            port: 19151
+            protocol: UDP
+          udp-19152:
+            port: 19152
+            protocol: UDP
+          udp-19153:
+            port: 19153
+            protocol: UDP
+          udp-19154:
+            port: 19154
+            protocol: UDP
+          udp-19155:
+            port: 19155
+            protocol: UDP
+    persistence:
+      tmp:
+        type: emptyDir
+      data:
+        existingClaim: *app
+        globalMounts:
+          - path: /data

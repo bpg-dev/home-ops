@@ -37,6 +37,8 @@ spec:
               - modded:25565
               - -servers
               - world:25565
+              - -servers
+              - vanilla:25565
               - -port
               - "8080"
             resources:

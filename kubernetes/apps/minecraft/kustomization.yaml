@@ -12,4 +12,6 @@ resources:
   - ./router/ks.yaml
   - ./status-exporter/ks.yaml
   - ./survival/ks.yaml
+  - ./vanilla-br/ks.yaml
+  - ./vanilla/ks.yaml
   - ./world/ks.yaml

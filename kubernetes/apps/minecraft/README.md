@@ -11,6 +11,8 @@ This repo runs multiple Minecraft servers in the `minecraft` namespace using Git
   - **`survival`**: Paper, itzg Minecraft chart (`itzg/minecraft-server-charts`). Online-mode, no whitelist. **LAN / WireGuard only.**
   - **`modded`**: Fabric + Modrinth mods, `bjw-s/app-template` chart running `ghcr.io/itzg/minecraft-server`. Offline-mode, whitelist enforced. **Reachable from the internet** as `modded.${SECRET_DOMAIN}`.
   - **`world`**: same stack, mods and whitelist as `modded`, with a separate world (survival game mode, normal difficulty). **Reachable from the internet** as `world.${SECRET_DOMAIN}`.
+  - **`vanilla`**: plain Mojang Java server (`TYPE: VANILLA`, no mod loader, no mods), same chart, offline-mode and whitelist as `world`. **Reachable from the internet** as `vanilla.${SECRET_DOMAIN}`.
+  - **`vanilla-br`**: plain **Bedrock** Dedicated Server (`ghcr.io/itzg/minecraft-bedrock-server`). Does not use mc-router; it has its own LoadBalancer IP. Xbox sign-in, no allowlist. **LAN / WireGuard only.**
 - **Web UIs (BlueMap)**: exposed via **Gateway API `HTTPRoute`** through Envoy Gateway
   - Default in this repo: **internal-only** (uses `envoy-internal` in the `network` namespace)
 - **Backups**: Volsync component is enabled for Minecraft apps (PVC + ReplicationSource/Destination pattern)
@@ -30,15 +32,16 @@ flowchart LR
 
   routerPod -->|"host = modded.domain"| modded[Service: modded]
   routerPod -->|"host = world.domain"| world[Service: world]
+  routerPod -->|"host = vanilla.domain"| vanilla[Service: vanilla]
   routerPod -->|"host = mc.domain (LAN-only name)"| survival[Service: survival]
   routerPod -->|"bare IP / unknown host"| drop[connection closed]
 ```
 
 Notes:
 
-- The cluster provides the **LAN entrypoint** (`192.168.1.40:25565`). LAN clients resolve `mc.`, `modded.` and `world.` to that IP via OPNsense host overrides.
-- **Public path (`modded` since 2026-09-10, `world` since 2026-09-27)**:
-  - `modded.${SECRET_DOMAIN}` is a **DNS-only** (not proxied) Cloudflare CNAME to `apex.bpghome.net`, created by external-dns from `modded/app/dnsendpoint.yaml`. `world.${SECRET_DOMAIN}` is the same, from `world/app/dnsendpoint.yaml`.
+- The cluster provides the **LAN entrypoint** (`192.168.1.40:25565`). LAN clients resolve `mc.`, `modded.`, `world.` and `vanilla.` to that IP via dnsmasq host overrides on OPNsense. A new Java server needs its own override there; it is not in Git.
+- **Public path (`modded` since 2026-09-10, `world` since 2026-09-27, `vanilla` since 2026-12-31)**:
+  - `modded.${SECRET_DOMAIN}` is a **DNS-only** (not proxied) Cloudflare CNAME to `apex.bpghome.net`, created by external-dns from `modded/app/dnsendpoint.yaml`. `world.${SECRET_DOMAIN}` and `vanilla.${SECRET_DOMAIN}` are the same, from their own `app/dnsendpoint.yaml`.
   - `apex.bpghome.net` is kept current by the **os-ddclient** plugin on OPNsense (PPPoE address can change).
   - OPNsense **Firewall → NAT → Destination NAT** rule "Minecraft modded (mc-router)": WAN, TCP `25565` → `192.168.1.40:25565`, firewall rule = Pass. The one rule serves every published server. If the rule is saved but `pfctl -sn | grep 25565` shows nothing, run `configctl filter reload`.
   - mc-router routes on the hostname the client typed, so the CNAME chain is transparent.
@@ -46,6 +49,25 @@ Notes:
 - **mc-router MUST NOT set `DEFAULT`.** With the port forwarded, a default backend would send every bare-IP / unknown-hostname connection (scanners, the ISP reverse-DNS name, status checkers) to that server. Survival was briefly exposed this way on 2026-09-10.
 - Verify from outside without leaving the LAN: `curl -s https://api.mcstatus.io/v2/status/java/modded.<domain>` should be `online: true`; the same query for the bare WAN IP and for `mc.<domain>` must be `online: false`.
 - The router API (8080) is **not required** for game traffic.
+
+### Bedrock traffic (LAN → Cilium LB → vanilla-br)
+
+Bedrock does not go through mc-router (it routes Java only) and is not published.
+
+```mermaid
+flowchart LR
+  lanClient[LAN Bedrock client] -->|"TCP 19132 signaling, then UDP 19140-19155"| lb["Cilium LB IP - 192.168.1.41"]
+  lb --> svc["vanilla-br Service (LoadBalancer)"]
+  svc --> pod[Bedrock Dedicated Server pod]
+```
+
+Notes:
+
+- Since Bedrock 1.26.50 the server uses the **NetherNet** transport: a TCP handshake on `19132`, then one UDP port per player from `SERVER_UDP_PORTS`. Nothing listens on UDP `19132` any more.
+- During the handshake the server tells the client which IP and UDP port to use. `SERVER_PUBLIC_IP` in the HelmRelease must therefore equal the LoadBalancer IP, and the UDP range must match the Service ports (at least `MAX_PLAYERS` of them).
+- LAN clients resolve `vanilla-br.${SECRET_DOMAIN}` through k8s-gateway, from the `external-dns.alpha.kubernetes.io/hostname` annotation on the Service. external-dns does not watch Services, so no public record is created.
+- "LAN Games" discovery (UDP `7551` broadcast) does not reach a pod. Add the server by address in the Servers tab: `vanilla-br.<domain>` or `192.168.1.41`, port `19132`.
+- Publishing it would need OPNsense forwards for TCP `19132` and the whole UDP range, and `SERVER_PUBLIC_IP` set to the WAN address, which breaks LAN play unless NAT reflection is on. Not done.
 
 ### Web UIs (BlueMap) (LAN → Envoy Gateway → HTTPRoute → service)
 
@@ -72,7 +94,8 @@ The cluster advertises `LoadBalancer` IPs on the LAN using Cilium L2:
 
 ### Reserved IPs used by Minecraft
 
-- **`minecraft-router`** (game entrypoint): `192.168.1.40`
+- **`minecraft-router`** (Java game entrypoint): `192.168.1.40`
+- **`vanilla-br`** (Bedrock, TCP 19132 + UDP 19140-19155): `192.168.1.41`
 
 Notes:
 
@@ -89,6 +112,8 @@ Examples:
 - `survival` game: `mc.${SECRET_DOMAIN}` (LAN host override only, no public record)
 - `modded` game: `modded.${SECRET_DOMAIN}` (LAN host override + public DNS-only CNAME via `DNSEndpoint`)
 - `world` game: `world.${SECRET_DOMAIN}` (LAN host override + public DNS-only CNAME via `DNSEndpoint`)
+- `vanilla` game: `vanilla.${SECRET_DOMAIN}` (LAN host override + public DNS-only CNAME via `DNSEndpoint`)
+- `vanilla-br` game: `vanilla-br.${SECRET_DOMAIN}` (LAN only, answered by k8s-gateway from the Service annotation)
 - `survival` BlueMap: `bluemap-mc.${SECRET_DOMAIN}` (internal HTTPRoute)
 - `modded` BlueMap: `bluemap-modded.${SECRET_DOMAIN}` (internal HTTPRoute)
 - `world` BlueMap: `bluemap-world.${SECRET_DOMAIN}` (internal HTTPRoute)
@@ -142,6 +167,24 @@ silently ignores the newer unprefixed key and the record comes up proxied, which
 - Exposes:
   - Game service (routed through `minecraft-router`)
   - BlueMap on port `8100` via an internal route at `bluemap-world.${SECRET_DOMAIN}`
+
+### `vanilla/`
+
+- Plain Mojang Java server: `TYPE: VANILLA`, no mod loader, no mods, no plugins, so no BlueMap and no web route.
+- Same image, chart (`bjw-s/app-template`), **offline-mode** and **whitelist** handling as `modded` and `world`; `OPS` and `WHITELIST` hold the same two offline UUIDs.
+- `MODE: survival`, `DIFFICULTY: easy`, `MAX_MEMORY: 3G`.
+- **Published to the internet** as `vanilla.${SECRET_DOMAIN}`.
+- No Modrinth downloads at startup, so the Zenarmor dependency described under `modded/` does not apply; the server jar still comes from Mojang on first start and on a `VERSION` bump.
+- RCON in-cluster only: `kubectl exec -n minecraft deploy/vanilla -- rcon-cli <command>`
+
+### `vanilla-br/`
+
+- Plain Bedrock Dedicated Server via `bjw-s/app-template` running `ghcr.io/itzg/minecraft-bedrock-server`. No packs or add-ons.
+- `ONLINE_MODE: true` (Xbox/Microsoft sign-in required), `ALLOW_LIST: false`: anyone on the LAN with an account can join. No ops are set; add `OPS` (gamertags or XUIDs) to the HelmRelease when needed.
+- **`VERSION: LATEST`**: the server binary is not in the image, it is downloaded from Mojang at every pod start, so a restart can upgrade the game. Bedrock clients update themselves and refuse an older server, which is why the version is not pinned. If players report "outdated server", restart the pod.
+- Own LoadBalancer on `192.168.1.41`, **LAN / WireGuard only** (see the Bedrock traffic notes above).
+- Console commands: `kubectl exec -n minecraft deploy/vanilla-br -- send-command <command>`; the output goes to the pod log.
+- Not in `minecraft-status-exporter`: `mc-monitor status-bedrock` speaks the old RakNet ping and returns nothing useful for a NetherNet server.
 
 ## Adding a new Minecraft server (extensibility)
 
@@ -396,6 +439,8 @@ kubectl get httproute -n minecraft
 flux reconcile ks survival -n minecraft --with-source
 flux reconcile ks modded -n minecraft --with-source
 flux reconcile ks world -n minecraft --with-source
+flux reconcile ks vanilla -n minecraft --with-source
+flux reconcile ks vanilla-br -n minecraft --with-source
 flux reconcile ks minecraft-router -n minecraft --with-source
 ```
 

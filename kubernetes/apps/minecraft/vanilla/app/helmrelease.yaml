@@ -1,0 +1,115 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app vanilla
+spec:
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: vanilla
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      strategy: rollback
+      retries: 3
+  values:
+    controllers:
+      minecraft:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          vanilla:
+            image:
+              repository: ghcr.io/itzg/minecraft-server
+              tag: 2026.12.1-java25
+            env:
+              EULA: "true"
+              TZ: America/Toronto
+              # Plain Mojang server: no mod loader, no mods, no plugins.
+              TYPE: "VANILLA"
+              VERSION: "26.4.1"
+              ONLINE_MODE: false
+              SERVER_NAME: *app
+              MODE: survival
+              DIFFICULTY: easy
+              # Offline-mode, so ops and whitelist are offline UUIDs (md5 of
+              # "OfflinePlayer:<name>"), same as world and modded. See the
+              # comments in ../../world/app/helmrelease.yaml and the README.
+              # db2236ef-809f-3fd7-a63a-5ab650ab6c83 = MrPurgen
+              # ff7736d8-12fd-3a9e-8ebf-358ee00b02b4 = alix_kb
+              OPS: |
+                db2236ef-809f-3fd7-a63a-5ab650ab6c83
+                ff7736d8-12fd-3a9e-8ebf-358ee00b02b4
+              OVERRIDE_OPS: "true"
+              WHITELIST: |
+                db2236ef-809f-3fd7-a63a-5ab650ab6c83
+                ff7736d8-12fd-3a9e-8ebf-358ee00b02b4
+              EXISTING_WHITELIST_FILE: SYNCHRONIZE
+              ENFORCE_WHITELIST: "true"
+              MAX_PLAYERS: 20
+              ENABLE_ROLLING_LOGS: false
+              INIT_MEMORY: 1G
+              MAX_MEMORY: 3G
+            probes:
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: &game-port 25565
+                  initialDelaySeconds: 30
+                  periodSeconds: 10
+                  failureThreshold: 60
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: *game-port
+                  periodSeconds: 30
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: *game-port
+                  periodSeconds: 10
+                  failureThreshold: 3
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: {drop: ["ALL"]}
+            resources:
+              requests:
+                cpu: 250m
+                memory: 2Gi
+              limits:
+                memory: 4Gi
+        pod:
+          securityContext:
+            runAsUser: 568
+            runAsGroup: 568
+            runAsNonRoot: true
+            fsGroup: 568
+            fsGroupChangePolicy: OnRootMismatch
+    service:
+      vanilla:
+        controller: minecraft
+        annotations:
+          mc-router.itzg.me/externalServerName: "vanilla.${SECRET_DOMAIN}"
+        ports:
+          game:
+            port: *game-port
+    persistence:
+      tmp:
+        type: emptyDir
+      data:
+        existingClaim: *app
+        globalMounts:
+          - path: /data
