@@ -43,9 +43,10 @@ spec:
               ONLINE_MODE: "true"
               ALLOW_LIST: "false"
               MAX_PLAYERS: 10
-              # LAN discovery is a UDP 7551 broadcast, which does not reach a
-              # pod. Players add the server by address instead.
-              ENABLE_LAN_VISIBILITY: "false"
+              # LAN discovery: clients broadcast on UDP 7551 and the server
+              # answers from its own address. A broadcast never reaches a pod
+              # IP, so the pod runs on the node network (hostNetwork below).
+              ENABLE_LAN_VISIBILITY: "true"
               # NetherNet transport (Bedrock 1.26.50+): TCP signaling on
               # SERVER_PORT, then one UDP port per player. The server tells the
               # client which IP:port to use, so SERVER_PUBLIC_IP must be the
@@ -92,6 +93,9 @@ spec:
               limits:
                 memory: 2Gi
         pod:
+          # Needed for LAN discovery only (see ENABLE_LAN_VISIBILITY). The
+          # server binds TCP 19132, UDP 19140-19155 and UDP 7551 on the node.
+          hostNetwork: true
           securityContext:
             runAsUser: 568
             runAsGroup: 568

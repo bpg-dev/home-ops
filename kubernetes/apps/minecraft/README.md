@@ -66,7 +66,9 @@ Notes:
 - Since Bedrock 1.26.50 the server uses the **NetherNet** transport: a TCP handshake on `19132`, then one UDP port per player from `SERVER_UDP_PORTS`. Nothing listens on UDP `19132` any more.
 - During the handshake the server tells the client which IP and UDP port to use. `SERVER_PUBLIC_IP` in the HelmRelease must therefore equal the LoadBalancer IP, and the UDP range must match the Service ports (at least `MAX_PLAYERS` of them).
 - LAN clients resolve `vanilla-br.${SECRET_DOMAIN}` through k8s-gateway, from the `external-dns.alpha.kubernetes.io/hostname` annotation on the Service. external-dns does not watch Services, so no public record is created.
-- "LAN Games" discovery (UDP `7551` broadcast) does not reach a pod. Add the server by address in the Servers tab: `vanilla-br.<domain>` or `192.168.1.41`, port `19132`.
+- **LAN discovery**: clients broadcast a request on UDP `7551` and the server answers from its own address; the reply carries the server name and an ID but no IP or port, so the client uses the address the reply came from. A broadcast never reaches a pod IP or a LoadBalancer IP, so the pod runs with `hostNetwork: true` and `ENABLE_LAN_VISIBILITY: "true"`. It then shows up under "LAN Games" for devices on the node subnet (`192.168.1.0/24`), at the IP of whichever node runs the pod. Devices on other VLANs do not see it.
+- Adding it by address still works: `vanilla-br.<domain>` or `192.168.1.41`, port `19132`.
+- Host networking means the server process shares the node's network namespace (it still runs as non-root, read-only, with all capabilities dropped) and binds TCP `19132`, UDP `19140-19155` and UDP `7551` on that node.
 - Publishing it would need OPNsense forwards for TCP `19132` and the whole UDP range, and `SERVER_PUBLIC_IP` set to the WAN address, which breaks LAN play unless NAT reflection is on. Not done.
 
 ### Web UIs (BlueMap) (LAN → Envoy Gateway → HTTPRoute → service)
@@ -182,7 +184,7 @@ silently ignores the newer unprefixed key and the record comes up proxied, which
 - Plain Bedrock Dedicated Server via `bjw-s/app-template` running `ghcr.io/itzg/minecraft-bedrock-server`. No packs or add-ons.
 - `ONLINE_MODE: true` (Xbox/Microsoft sign-in required), `ALLOW_LIST: false`: anyone on the LAN with an account can join. No ops are set; add `OPS` (gamertags or XUIDs) to the HelmRelease when needed.
 - **`VERSION: LATEST`**: the server binary is not in the image, it is downloaded from Mojang at every pod start, so a restart can upgrade the game. Bedrock clients update themselves and refuse an older server, which is why the version is not pinned. If players report "outdated server", restart the pod.
-- Own LoadBalancer on `192.168.1.41`, **LAN / WireGuard only** (see the Bedrock traffic notes above).
+- Own LoadBalancer on `192.168.1.41`, **LAN / WireGuard only**, and `hostNetwork: true` for LAN discovery (see the Bedrock traffic notes above).
 - Console commands: `kubectl exec -n minecraft deploy/vanilla-br -- send-command <command>`; the output goes to the pod log.
 - Not in `minecraft-status-exporter`: `mc-monitor status-bedrock` speaks the old RakNet ping and returns nothing useful for a NetherNet server.
 
