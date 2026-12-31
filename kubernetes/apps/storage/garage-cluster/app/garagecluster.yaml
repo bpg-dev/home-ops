@@ -25,9 +25,11 @@ spec:
       size: 10Gi
       storageClassName: openebs-hostpath
 
+    # 7-day CPU peak per pod was 0.19 cores (2026-12-31); 1000m each kept the
+    # cluster over the KubeCPUOvercommit line.
     resources:
       requests:
-        cpu: 1000m
+        cpu: 250m
         memory: 512Mi
       limits:
         memory: 2Gi
