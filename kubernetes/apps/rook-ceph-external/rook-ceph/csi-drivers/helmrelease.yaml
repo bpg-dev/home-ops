@@ -67,9 +67,12 @@ spec:
                 memory: 128Mi
               limits:
                 memory: 256Mi
+            # 6 node plugin pods (rbd + cephfs on 3 nodes); their 7-day CPU
+            # peak was 0.01 cores each (2026-12-31), so 250m each only
+            # inflated the cluster's CPU requests.
             plugin:
               requests:
-                cpu: 250m
+                cpu: 50m
                 memory: 512Mi
               limits:
                 memory: 1Gi
