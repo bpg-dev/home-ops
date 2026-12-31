@@ -8,14 +8,15 @@ whenever hardware, disk layout, VM placement or VM sizing changes. Last verified
 
 | Host | IP | Hardware | RAM | PVE / Ceph | Ceph roles | Talos VM |
 | --- | --- | --- | --- | --- | --- | --- |
-| pve1 | 192.168.1.81 | Minisforum MS-01, i9-13900H | 94 GiB usable | PVE 9.2, Ceph 20.2.4 | mon, mgr, mds, osd.0 | 1001 talos-prod-1 (192.168.1.11) |
-| pve2 | 192.168.1.82 | Minisforum MS-01, i9-13900H (RMA replacement, 2026-10-02) | 94 GiB usable | PVE 9.2, Ceph 20.2.4 | mon, mgr, mds, osd.1 | 1002 talos-prod-2 (192.168.1.12) |
-| pve3 | 192.168.1.83 | Minisforum MS-01, i9-13900H | 94 GiB usable | PVE 9.2, Ceph 20.2.4 | mon, mgr, mds, osd.2 | 1003 talos-prod-3 (192.168.1.13) |
+| pve1 | 192.168.1.81 | Minisforum MS-01, i9-13900H | 94 GiB usable | PVE 9.3.1, Ceph 20.2.5 | mon, mgr, mds, osd.0 | 1001 talos-prod-1 (192.168.1.11) |
+| pve2 | 192.168.1.82 | Minisforum MS-01, i9-13900H (RMA replacement, 2026-10-02) | 94 GiB usable | PVE 9.3.1, Ceph 20.2.5 | mon, mgr, mds, osd.1 | 1002 talos-prod-2 (192.168.1.12) |
+| pve3 | 192.168.1.83 | Minisforum MS-01, i9-13900H | 94 GiB usable | PVE 9.3.1, Ceph 20.2.5 | mon, mgr, mds, osd.2 | 1003 talos-prod-3 (192.168.1.13) |
 
 One Talos VM per host. VM placement and sizing are managed by OpenTofu in
 `~/code/home-ops-infra/tf` (module `k8s-prod`, bpg/proxmox provider); do not change
-them in the PVE UI without updating that repo. pve1 has had CPU faults and kernel
-panics on newer kernels (pinned to 7.0.14-8); see `PVE1_CPU_FAULT_INVESTIGATION.md`.
+them in the PVE UI without updating that repo. pve1 and pve2 have had CPU faults and
+early-boot kernel panics; see `PVE1_CPU_FAULT_INVESTIGATION.md`. All three hosts are
+kernel-pinned, which is an open issue: see [Kernel pins](#kernel-pins-open-issue).
 Offlined CPU cores (persisted by `disable-cpu-core*.service` units, nproc shown):
 
 | Host | Offline logical CPUs | Since | nproc |
@@ -86,10 +87,69 @@ check them when a host comes back.
 | Setting | State (verified 2026-10-05) | Why |
 | --- | --- | --- |
 | KSM | `ksmtuned` disabled, `/sys/kernel/mm/ksm/run = 2` (unmerge) on all three hosts, since 2026-10-04 | ksmd GPF kernel panic on pve1 (2026-08) took down two Talos VMs; with one 48 GiB VM per host there is nothing to dedupe. `systemctl disable --now ksmtuned; echo 2 > /sys/kernel/mm/ksm/run` |
-| Kernel pin | pve1 `proxmox-boot-tool kernel pin 7.0.14-8-pve`; pve2 on 7.0.14-20, pve3 on 7.0.14-28 (unpinned, rebooted 2026-11-08) | pve1 panics on newer kernels (`PVE1_CPU_FAULT_INVESTIGATION.md`) |
+| Kernel pin | pve1 pinned to 7.0.14-8 (2026-10-02); pve2 and pve3 pinned to 7.0.14-28 (2026-12-29) | early-boot panics on reboot, open issue: see [Kernel pins](#kernel-pins-open-issue) |
 | CPU frequency | `cpu-epp.service` on all three hosts since 2026-11-08: governor `powersave`, EPP `balance_performance`, `min_perf_pct` 40 | `performance` EPP idled the package at 78-85 C with sub-second spikes to 100 C; now 42 C / 13-16 W, etcd fsync unchanged (`PVE_THERMALS_AND_CPU_TUNING.md`) |
 | Watchdog, log forwarding | per `PVE_WATCHDOG_SETUP.md`, `PVE_LOG_FORWARDING.md` | |
 | Ceph cephx ciphers | mgr/mds/osd keys and service tickets `aes256k` since 2026-11-03; client keys still `aes`, no mutes (HEALTH_WARN) | kernel RBD needs Linux 7.0 for aes256k, Talos is on 6.18 (`CEPHX_AES256K_MIGRATION.md`) |
+
+### Kernel pins (open issue)
+
+All three hosts are pinned to an older kernel, so new PVE kernels get installed but are
+never booted. This is a holding state, not a fix. State on 2026-12-31 (PVE 9.3.1, newest
+installed kernel 7.0.14-36):
+
+| Host | Pinned to | Running | Pinned since |
+| --- | --- | --- | --- |
+| pve1 | 7.0.14-8 | 7.0.14-8 (booted 2026-12-28) | 2026-10-02 |
+| pve2 | 7.0.14-28 | 7.0.14-28 (booted 2026-12-29) | 2026-12-29 |
+| pve3 | 7.0.14-28 | 7.0.14-36 (booted 2026-12-29); the pin applies at its next reboot | 2026-12-29 |
+
+What happened during the rolling reboot after the PVE 9.3.1 upgrade:
+
+- **pve1, 2026-12-27:** clean shutdown, then no ping and no SSH for 41 hours until a manual
+  power cycle. It came back on its pinned 7.0.14-8. Nobody recorded what the console
+  showed.
+- **pve3, 2026-12-29:** clean reboot onto 7.0.14-36, host back in under a minute.
+- **pve2, 2026-12-29:** clean shutdown, then no ping and no SSH. The console showed
+  `KERNEL PANIC! ... No working init found. Try passing init= option to kernel.` on
+  7.0.14-36. Power-cycled and booted 7.0.14-28 from the boot menu.
+
+What is known about the pve2 panic:
+
+- Its 7.0.14-36 kernel image is byte-identical to the one pve3 boots. Its initrd is the
+  same file in `/boot` and on both ESPs (724 MB free), unpacks completely, contains
+  `/init`, busybox and libc with the same checksums as pve3's, and its shell runs from the
+  unpacked copy. The boot files are not the problem.
+- The failure therefore happened in memory during early boot. The likely cause is the
+  same intermittent CPU fault these hosts already have: the bad cores are only taken
+  offline by `disable-cpu-core*.service` once systemd is up, so early boot still uses
+  them. This is unproven; the panic log was not saved (pstore was empty).
+- A boot panic looks like a dead host: no network, nothing in the journal, and the
+  hardware watchdog is not armed yet, so it sits there until someone power-cycles it.
+  pve1's 41-hour outage and its October "panics on newer kernels" may have been the same
+  thing and not a kernel-version problem.
+
+To resolve before unpinning:
+
+1. Find out whether 7.0.14-36 fails on pve2 every time or only sometimes. Boot it once on
+   purpose, with someone at the hardware:
+   `proxmox-boot-tool kernel pin 7.0.14-36-pve --next-boot; proxmox-boot-tool refresh`.
+2. Make a boot panic recover by itself: add `panic=30` to `/etc/kernel/cmdline` and run
+   `proxmox-boot-tool refresh`, so the host reboots and retries after 30 seconds. Not
+   applied on any host yet.
+3. Keep the faulty cores out of early boot, or fix the hardware (memtest is still open on
+   pve1 and pve2; both are RMA candidates).
+
+Working with the pins:
+
+- Pin: `proxmox-boot-tool kernel pin <version>` and then `proxmox-boot-tool refresh`. The
+  pin alone only writes `/etc/kernel/proxmox-boot-pin`; the refresh is what sets the
+  default entry on both ESPs. Check with `proxmox-boot-tool kernel list`.
+- Unpin: `proxmox-boot-tool kernel unpin` and then `proxmox-boot-tool refresh`.
+- Reboot pve1 or pve2 only when someone can reach the hardware; there is no out-of-band
+  access. For the per-host reboot sequence see `PVE_THERMALS_AND_CPU_TUNING.md`.
+- pve1 and pve2 load CPU microcode 0x6133 from their older initrds; pve3 on the 7.0.14-36
+  initrd loads 0x6134.
 
 ## Ceph pools (all replicated size 3, min_size 2, 193 PGs total)
 
