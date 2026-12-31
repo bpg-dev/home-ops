@@ -60,7 +60,10 @@ spec:
             enabled: false
         nodePlugin:
           priorityClassName: system-node-critical
-          resources:
+          # Also set on each driver below (anchor): the Driver CRs still carry
+          # the resources rook v1.19 wrote on them, and a value on the Driver
+          # wins over these defaults.
+          resources: &node-resources
             registrar:
               requests:
                 cpu: 50m
@@ -125,6 +128,7 @@ spec:
             type: RollingUpdate
             rollingUpdate:
               maxUnavailable: 1
+          resources: *node-resources
         controllerPlugin:
           # Chart default is 1, overriding the operatorConfig default of 2.
           replicas: 2
@@ -148,6 +152,7 @@ spec:
             type: RollingUpdate
             rollingUpdate:
               maxUnavailable: 1
+          resources: *node-resources
         controllerPlugin:
           replicas: 2
           deploymentStrategy:
