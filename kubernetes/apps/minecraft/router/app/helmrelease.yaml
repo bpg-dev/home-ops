@@ -37,7 +37,7 @@ spec:
           minecraft-router:
             image:
               repository: ghcr.io/itzg/mc-router
-              tag: 1.58.8@sha256:86b50fb5d55d4c2386414e1a3579e96c0a3d162415c43a37317bd12357855ef4
+              tag: 1.59.1@sha256:7fa34e497a7e48a6fd5ca4e85779997491a5cfddafcc9e751362b61c9977b0ba
             env:
               TZ: America/Toronto
               DEBUG: true
